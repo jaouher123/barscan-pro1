@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BarScan Pro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+  :root{--bg:#0a0a0f;--surface:#13131a;--surface2:#1c1c27;--border:#2a2a3d;--accent:#00e5ff;--accent2:#7c3aed;--ok:#00e676;--nok:#ff1744;--text:#e8e8f0;--muted:#6b6b8a;--font:'Syne',sans-serif;--mono:'DM Mono',monospace}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden}
+  .screen{display:none;min-height:100vh}.screen.active{display:flex;flex-direction:column}
+  #login-screen{align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 0%,#1a0a2e 0%,var(--bg) 70%)}
+  .login-box{width:100%;max-width:420px;padding:2rem}
+  .login-logo{text-align:center;margin-bottom:2.5rem}
+  .login-logo h1{font-size:2.2rem;font-weight:800;letter-spacing:-.03em;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .login-logo p{color:var(--muted);font-size:.85rem;margin-top:.3rem;font-family:var(--mono)}
+  .role-tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:1.5rem;background:var(--surface);padding:.3rem;border-radius:10px}
+  .role-tab{padding:.6rem;border:none;border-radius:7px;background:transparent;color:var(--muted);cursor:pointer;font-family:var(--font);font-weight:600;font-size:.85rem;transition:all .2s}
+  .role-tab.active{background:var(--surface2);color:var(--accent)}
+  .form-group{margin-bottom:1rem}
+  .form-group label{display:block;font-size:.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.4rem;font-family:var(--mono)}
+  .form-group input{width:100%;padding:.75rem 1rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:.95rem;outline:none;transition:border-color .2s}
+  .form-group input:focus{border-color:var(--accent)}
+  .btn-login{width:100%;padding:.85rem;background:linear-gradient(135deg,var(--accent2),#4f46e5);border:none;border-radius:8px;color:#fff;font-family:var(--font);font-weight:700;font-size:1rem;cursor:pointer;margin-top:.5rem;transition:opacity .2s}
+  .btn-login:hover{opacity:.9}
+  .login-error{color:var(--nok);font-size:.8rem;text-align:center;margin-top:.75rem;font-family:var(--mono);display:none}
+  .navbar{display:flex;align-items:center;padding:.75rem 1.5rem;background:var(--surface);border-bottom:1px solid var(--border);gap:1rem;position:sticky;top:0;z-index:100;flex-wrap:wrap}
+  .navbar-brand{font-weight:800;font-size:1.1rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-.02em}
+  .navbar-nav{display:flex;gap:.25rem}
+  .nav-btn{padding:.4rem .9rem;border:none;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;font-family:var(--font);font-weight:600;font-size:.82rem;transition:all .15s}
+  .nav-btn:hover{color:var(--text);background:var(--surface2)}
+  .nav-btn.active{color:var(--accent);background:rgba(0,229,255,.08)}
+  .navbar-right{margin-left:auto;display:flex;align-items:center;gap:.75rem}
+  .user-chip{display:flex;align-items:center;gap:.5rem;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:.3rem .75rem;font-size:.8rem;font-family:var(--mono)}
+  .user-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:pulse 2s infinite;flex-shrink:0}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .btn-logout{padding:.35rem .75rem;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;font-family:var(--font);font-size:.78rem;transition:all .15s}
+  .btn-logout:hover{color:var(--nok);border-color:var(--nok)}
+  .page{display:none;flex:1;padding:1.5rem}.page.active{display:block}
+  .op-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;max-width:900px;margin:0 auto}
+  @media(max-width:600px){.op-grid{grid-template-columns:1fr}}
+  .scan-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.25rem;transition:border-color .3s}
+  .scan-card.active-card{border-color:var(--accent);box-shadow:0 0 20px rgba(0,229,255,.1)}
+  .scan-card.done-card{border-color:var(--ok)}
+  .scan-label-row{display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem}
+  .step-badge{width:22px;height:22px;border-radius:50%;background:var(--surface2);border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;color:var(--muted);font-family:var(--mono);flex-shrink:0}
+  .step-badge.active{background:var(--accent);border-color:var(--accent);color:#000}
+  .step-badge.done{background:var(--ok);border-color:var(--ok);color:#000}
+  .scan-label-text{font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+  .scan-input{width:100%;padding:.8rem 1rem;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:1rem;outline:none;transition:all .2s}
+  .scan-input:focus{border-color:var(--accent);background:#0d0d18}
+  .scan-input:disabled{opacity:.4;cursor:not-allowed}
+  .btn-validate{width:100%;margin-top:.6rem;padding:.65rem;background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.3);border-radius:7px;color:var(--accent);font-family:var(--font);font-weight:700;font-size:.85rem;cursor:pointer;transition:all .15s}
+  .btn-validate:hover{background:rgba(0,229,255,.18)}
+  .btn-validate:disabled{opacity:.3;cursor:not-allowed}
+  .result-panel{grid-column:1/-1;border-radius:14px;padding:1.5rem;text-align:center;transition:all .4s;background:var(--surface);border:1px solid var(--border)}
+  .result-panel.ok{background:rgba(0,230,118,.08);border-color:var(--ok)}
+  .result-panel.nok{background:rgba(255,23,68,.08);border-color:var(--nok)}
+  .result-big{font-size:4rem;font-weight:800;line-height:1;letter-spacing:-.04em}
+  @media(max-width:600px){.result-big{font-size:2.8rem}}
+  .result-big.ok{color:var(--ok)}.result-big.nok{color:var(--nok)}.result-big.idle{color:var(--muted);font-size:2rem}
+  .result-sub{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-top:.5rem}
+  .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;max-width:900px;margin:0 auto 1rem}
+  @media(max-width:600px){.stats-row{grid-template-columns:repeat(2,1fr)}}
+  .stat-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.9rem 1rem}
+  .stat-label{font-size:.7rem;color:var(--muted);font-family:var(--mono);text-transform:uppercase}
+  .stat-val{font-size:1.6rem;font-weight:800;margin-top:.1rem}
+  .stat-val.ok{color:var(--ok)}.stat-val.nok{color:var(--nok)}
+  .section-title{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-family:var(--mono);margin:1.5rem 0 .75rem}
+  .table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border)}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:.82rem}
+  th{padding:.65rem 1rem;background:var(--surface);color:var(--muted);text-align:left;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;border-bottom:1px solid var(--border)}
+  td{padding:.65rem 1rem;border-bottom:1px solid rgba(42,42,61,.5);color:var(--text)}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:rgba(255,255,255,.02)}
+  .badge{display:inline-block;padding:.2rem .55rem;border-radius:4px;font-weight:700;font-size:.72rem}
+  .badge.ok{background:rgba(0,230,118,.15);color:var(--ok)}
+  .badge.nok{background:rgba(255,23,68,.15);color:var(--nok)}
+  .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin-bottom:1.5rem}
+  .admin-stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.2rem}
+  .admin-stat-label{font-size:.72rem;color:var(--muted);font-family:var(--mono);text-transform:uppercase}
+  .admin-stat-val{font-size:2rem;font-weight:800;margin-top:.2rem}
+  .charts-row{display:grid;grid-template-columns:2fr 1fr;gap:1rem;margin-bottom:1.5rem}
+  @media(max-width:700px){.charts-row{grid-template-columns:1fr}}
+  .chart-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.2rem}
+  .chart-title{font-size:.72rem;color:var(--muted);font-family:var(--mono);text-transform:uppercase;margin-bottom:.75rem}
+  .clients-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.75rem;margin-bottom:1.5rem}
+  .client-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem}
+  .client-user{font-size:.95rem;font-weight:700;margin:.25rem 0 .15rem}
+  .client-meta{font-size:.72rem;color:var(--muted);font-family:var(--mono);line-height:1.5}
+  .client-count{font-size:1.5rem;font-weight:800;color:var(--text);margin-top:.4rem}
+  .btn{padding:.6rem 1.2rem;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-family:var(--font);font-weight:600;font-size:.83rem;cursor:pointer;transition:all .15s}
+  .btn:hover{border-color:var(--muted)}
+  .btn.primary{background:rgba(124,58,237,.15);border-color:var(--accent2);color:#a78bfa}
+  .btn.danger{background:rgba(255,23,68,.1);border-color:rgba(255,23,68,.4);color:var(--nok)}
+  .btn-row{display:flex;gap:.5rem;flex-wrap:wrap;max-width:900px;margin:1rem auto 0}
+  .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .empty-row td{color:var(--muted);text-align:center;padding:2rem}
+  .flash-overlay{position:fixed;inset:0;pointer-events:none;z-index:999;opacity:0;transition:opacity .15s}
+  .flash-overlay.ok{background:rgba(0,230,118,.12)}.flash-overlay.nok{background:rgba(255,23,68,.12)}.flash-overlay.show{opacity:1}
+  .toolbar{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.75rem}
+  .toolbar input,.toolbar select{padding:.55rem .8rem;background:var(--surface2);border:1px solid var(--border);border-radius:7px;color:var(--text);font-family:var(--mono);font-size:.82rem;outline:none}
+  .pagination{display:flex;gap:.5rem;margin-top:.75rem;justify-content:center;align-items:center}
+  .page-label{color:var(--muted);font-family:var(--mono);font-size:.82rem}
+  .op-banner{max-width:900px;margin:0 auto .75rem;background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.2);border-radius:10px;padding:.6rem 1rem;display:flex;align-items:center;gap:.6rem;font-size:.82rem;font-family:var(--mono);color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="flash-overlay" id="flash"></div>
+
+<!-- LOGIN -->
+<div class="screen active" id="login-screen">
+  <div class="login-box">
+    <div class="login-logo"><h1>BarScan Pro</h1><p>Système de comparaison codes-barres</p></div>
+    <div class="role-tabs">
+      <button class="role-tab active" onclick="setRole('operator')">👷 Opérateur</button>
+      <button class="role-tab" onclick="setRole('admin')">🛡 Admin</button>
+    </div>
+    <div class="form-group"><label>Nom d'utilisateur</label><input type="text" id="login-user" placeholder="ex: Jean" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+    <div id="password-group" class="form-group" style="display:none"><label>Mot de passe admin</label><input type="password" id="login-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+    <button class="btn-login" onclick="doLogin()">Connexion →</button>
+    <div class="login-error" id="login-error"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="screen" id="app-screen">
+  <nav class="navbar">
+    <span class="navbar-brand">BarScan Pro</span>
+    <div class="navbar-nav">
+      <button class="nav-btn active" onclick="showPage('operator')">📷 Scanner</button>
+      <button class="nav-btn" onclick="showPage('history')">📋 Mon historique</button>
+      <button class="nav-btn admin-only" style="display:none" onclick="showPage('admin')">🛡 Admin</button>
+    </div>
+    <div class="navbar-right">
+      <div class="user-chip"><div class="user-dot"></div><span id="navbar-user">—</span></div>
+      <button class="btn-logout" onclick="doLogout()">Déconnexion</button>
+    </div>
+  </nav>
+
+  <!-- OPERATOR PAGE -->
+  <div class="page active" id="page-operator">
+    <div class="op-banner" id="op-banner">🔒 Vous voyez uniquement vos propres scans</div>
+    <div class="stats-row">
+      <div class="stat-box"><div class="stat-label">Mes scans aujourd'hui</div><div class="stat-val" id="stat-total">0</div></div>
+      <div class="stat-box"><div class="stat-label">OK</div><div class="stat-val ok" id="stat-ok">0</div></div>
+      <div class="stat-box"><div class="stat-label">NOK</div><div class="stat-val nok" id="stat-nok">0</div></div>
+      <div class="stat-box"><div class="stat-label">Taux erreur</div><div class="stat-val" id="stat-rate">0%</div></div>
+    </div>
+    <div class="op-grid">
+      <div class="result-panel" id="result-panel">
+        <div class="result-big idle" id="result-big">EN ATTENTE</div>
+        <div class="result-sub" id="result-sub">Scannez le premier code-barres</div>
+      </div>
+      <div class="scan-card active-card" id="card1">
+        <div class="scan-label-row"><div class="step-badge active" id="badge1">1</div><span class="scan-label-text">Premier code-barres</span></div>
+        <input class="scan-input" id="input1" placeholder="Scan 1..." onkeydown="handleKey1(event)" oninput="onInput1()" autofocus/>
+        <button class="btn-validate" id="btn1" onclick="validateScan1()">✔ Valider</button>
+      </div>
+      <div class="scan-card" id="card2">
+        <div class="scan-label-row"><div class="step-badge" id="badge2">2</div><span class="scan-label-text">Second code-barres</span></div>
+        <input class="scan-input" id="input2" placeholder="Scan 2..." disabled onkeydown="handleKey2(event)" oninput="onInput2()"/>
+        <button class="btn-validate" id="btn2" onclick="validateScan2()" disabled>✔ Valider</button>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" onclick="resetScan()">↺ Réinitialiser</button>
+      <button class="btn primary" onclick="exportMyScans()">📥 Exporter mes scans</button>
+    </div>
+    <div class="section-title" style="max-width:900px;margin-left:auto;margin-right:auto">Mes scans récents</div>
+    <div class="table-wrap" style="max-width:900px;margin:0 auto">
+      <table><thead><tr><th>Heure</th><th>Code 1</th><th>Code 2</th><th>Résultat</th></tr></thead>
+      <tbody id="op-history"></tbody></table>
+    </div>
+  </div>
+
+  <!-- MY HISTORY PAGE -->
+  <div class="page" id="page-history">
+    <div style="max-width:900px;margin:0 auto">
+      <div class="op-banner">🔒 Historique personnel — uniquement vos scans</div>
+      <div class="toolbar">
+        <input type="text" style="flex:1;min-width:150px" id="hist-search" placeholder="Rechercher un code..." oninput="loadHistory()"/>
+        <select id="hist-result" onchange="loadHistory()"><option value="">Tous</option><option value="OK">OK</option><option value="NOK">NOK</option></select>
+        <button class="btn primary" onclick="exportMyScans()">📥 Excel</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Heure</th><th>Code 1</th><th>Code 2</th><th>Résultat</th></tr></thead>
+        <tbody id="hist-body"></tbody></table>
+      </div>
+      <div class="pagination">
+        <button class="btn" onclick="histPage--;loadHistory()" id="hist-prev">← Précédent</button>
+        <span class="page-label" id="hist-page-label">Page 1</span>
+        <button class="btn" onclick="histPage++;loadHistory()" id="hist-next">Suivant →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN PAGE -->
+  <div class="page" id="page-admin">
+    <div class="admin-grid">
+      <div class="admin-stat"><div class="admin-stat-label">Total scans</div><div class="admin-stat-val" id="adm-total">—</div></div>
+      <div class="admin-stat"><div class="admin-stat-label">✔ OK</div><div class="admin-stat-val" style="color:var(--ok)" id="adm-ok">—</div></div>
+      <div class="admin-stat"><div class="admin-stat-label">✗ NOK</div><div class="admin-stat-val" style="color:var(--nok)" id="adm-nok">—</div></div>
+      <div class="admin-stat"><div class="admin-stat-label">Taux erreur</div><div class="admin-stat-val" id="adm-rate">—</div></div>
+      <div class="admin-stat"><div class="admin-stat-label">Opérateurs</div><div class="admin-stat-val" id="adm-clients">—</div></div>
+    </div>
+    <div class="charts-row">
+      <div class="chart-box"><div class="chart-title">📊 Scans par heure (aujourd'hui)</div><canvas id="chart-hourly" height="120"></canvas></div>
+      <div class="chart-box"><div class="chart-title">🍩 Répartition OK / NOK</div><canvas id="chart-donut" height="120"></canvas></div>
+    </div>
+    <div class="section-title">👷 Opérateurs</div>
+    <div class="clients-grid" id="clients-grid"></div>
+    <div class="toolbar">
+      <div class="section-title" style="margin:0;flex-shrink:0">📋 Historique complet</div>
+      <input type="text" id="adm-search" placeholder="Code ou opérateur..." oninput="admPage=1;loadAdminHistory()" style="flex:1;min-width:130px"/>
+      <select id="adm-filter" onchange="admPage=1;loadAdminHistory()"><option value="">Tous</option><option value="OK">OK</option><option value="NOK">NOK</option></select>
+      <button class="btn primary" onclick="exportAll()">📥 Exporter tout</button>
+      <button class="btn danger" onclick="clearAll()">🗑 Effacer tout</button>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr><th>Date/Heure</th><th>Code 1</th><th>Code 2</th><th>Résultat</th><th>Opérateur</th></tr></thead>
+      <tbody id="adm-history"></tbody></table>
+    </div>
+    <div class="pagination">
+      <button class="btn" onclick="admPage--;loadAdminHistory()" id="adm-prev">← Précédent</button>
+      <span class="page-label" id="adm-page-label">Page 1</span>
+      <button class="btn" onclick="admPage++;loadAdminHistory()" id="adm-next">Suivant →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let currentUser = null;
+let scanState = 'waiting-first';
+let barcode1 = '';
+let histPage = 1, admPage = 1;
+let chartH = null, chartD = null;
+let loginRole = 'operator';
+let adminPass = '';
+
+function setRole(r) {
+  loginRole = r;
+  document.querySelectorAll('.role-tab').forEach((t,i) => t.classList.toggle('active',(i===0&&r==='operator')||(i===1&&r==='admin')));
+  document.getElementById('password-group').style.display = r==='admin'?'block':'none';
+}
+
+async function doLogin() {
+  const u = document.getElementById('login-user').value.trim();
+  const p = document.getElementById('login-pass').value.trim();
+  const err = document.getElementById('login-error');
+  err.style.display='none';
+  if (!u) { err.textContent="Entrez un nom d'utilisateur"; err.style.display='block'; return; }
+  try {
+    const r = await fetch('/api/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({username:u, role:loginRole, password:p})
+    });
+    const data = await r.json();
+    if (!r.ok) { err.textContent=data.error||'Erreur'; err.style.display='block'; return; }
+    currentUser = data;
+    if (loginRole==='admin') adminPass = p;
+    enterApp();
+  } catch(e) { err.textContent='Impossible de contacter le serveur'; err.style.display='block'; }
+}
+
+function enterApp() {
+  document.getElementById('login-screen').classList.remove('active');
+  document.getElementById('app-screen').classList.add('active');
+  document.getElementById('navbar-user').textContent = currentUser.username;
+  if (currentUser.role==='admin') {
+    document.querySelectorAll('.admin-only').forEach(el=>el.style.display='');
+    document.getElementById('op-banner').style.display='none';
+  }
+  showPage('operator');
+  loadMyStats();
+  loadOpHistory();
+}
+
+function doLogout() {
+  currentUser=null; adminPass=''; resetScan();
+  if(chartH){chartH.destroy();chartH=null;}
+  if(chartD){chartD.destroy();chartD=null;}
+  document.getElementById('app-screen').classList.remove('active');
+  document.getElementById('login-screen').classList.add('active');
+  document.getElementById('login-user').value='';
+  document.getElementById('login-pass').value='';
+  document.querySelectorAll('.admin-only').forEach(el=>el.style.display='none');
+}
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  const btns=document.querySelectorAll('.nav-btn');
+  const map={operator:0,history:1,admin:2};
+  if(btns[map[name]]) btns[map[name]].classList.add('active');
+  if(name==='history'){histPage=1;loadHistory();}
+  if(name==='admin'){admPage=1;requestAnimationFrame(()=>loadAdmin());}
+}
+
+function handleKey1(e){if(e.key==='Enter'){e.preventDefault();validateScan1();}}
+function handleKey2(e){if(e.key==='Enter'){e.preventDefault();validateScan2();}}
+function onInput1(){clearTimeout(window._t1);window._t1=setTimeout(()=>{if(document.getElementById('input1').value.trim()&&scanState==='waiting-first')validateScan1();},400);}
+function onInput2(){clearTimeout(window._t2);window._t2=setTimeout(()=>{if(document.getElementById('input2').value.trim()&&scanState==='waiting-second')validateScan2();},400);}
+
+function validateScan1() {
+  const val=document.getElementById('input1').value.trim();
+  if(!val) return;
+  barcode1=val; scanState='waiting-second';
+  document.getElementById('card1').className='scan-card done-card';
+  document.getElementById('badge1').className='step-badge done';
+  document.getElementById('badge1').textContent='✓';
+  document.getElementById('input1').disabled=true;
+  document.getElementById('btn1').disabled=true;
+  document.getElementById('card2').className='scan-card active-card';
+  document.getElementById('badge2').className='step-badge active';
+  document.getElementById('input2').disabled=false;
+  document.getElementById('btn2').disabled=false;
+  document.getElementById('result-big').textContent='SCAN 2...';
+  document.getElementById('result-big').className='result-big idle';
+  document.getElementById('result-sub').textContent='Code 1 : '+barcode1;
+  setTimeout(()=>document.getElementById('input2').focus(),50);
+}
+
+async function validateScan2() {
+  const val=document.getElementById('input2').value.trim();
+  if(!val) return;
+  scanState='done';
+  document.getElementById('input2').disabled=true;
+  document.getElementById('btn2').disabled=true;
+  document.getElementById('result-big').innerHTML='<span class="spinner"></span>';
+  document.getElementById('result-sub').textContent='Comparaison en cours...';
+  try {
+    const res=await fetch('/api/scans/compare',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({barcode1,barcode2:val,username:currentUser.username})
+    });
+    if(!res.ok) throw new Error('Erreur serveur '+res.status);
+    const data=await res.json();
+    const isOK=data.scan.result==='OK';
+    const fl=document.getElementById('flash');
+    fl.className='flash-overlay '+(isOK?'ok':'nok')+' show';
+    setTimeout(()=>fl.classList.remove('show'),500);
+    document.getElementById('result-panel').className='result-panel '+(isOK?'ok':'nok');
+    document.getElementById('result-big').className='result-big '+(isOK?'ok':'nok');
+    document.getElementById('result-big').textContent=isOK?'✔ OK':'✗ NOK';
+    document.getElementById('result-sub').textContent='"'+barcode1+'" vs "'+val+'"';
+    if(data.stats) updateMyStats(data.stats);
+    loadOpHistory();
+    setTimeout(resetScan,3000);
+  } catch(err) {
+    document.getElementById('result-big').textContent='ERREUR';
+    document.getElementById('result-big').className='result-big nok';
+    document.getElementById('result-sub').textContent=err.message;
+    setTimeout(resetScan,2000);
+  }
+}
+
+function resetScan() {
+  scanState='waiting-first'; barcode1='';
+  ['input1','input2'].forEach(id=>{document.getElementById(id).value='';});
+  document.getElementById('input1').disabled=false;
+  document.getElementById('input2').disabled=true;
+  document.getElementById('btn1').disabled=false;
+  document.getElementById('btn2').disabled=true;
+  document.getElementById('card1').className='scan-card active-card';
+  document.getElementById('card2').className='scan-card';
+  document.getElementById('badge1').className='step-badge active';
+  document.getElementById('badge1').textContent='1';
+  document.getElementById('badge2').className='step-badge';
+  document.getElementById('badge2').textContent='2';
+  document.getElementById('result-panel').className='result-panel';
+  document.getElementById('result-big').className='result-big idle';
+  document.getElementById('result-big').textContent='EN ATTENTE';
+  document.getElementById('result-sub').textContent='Scannez le premier code-barres';
+  setTimeout(()=>document.getElementById('input1').focus(),50);
+}
+
+async function loadMyStats() {
+  if(!currentUser) return;
+  try {
+    const url = '/api/scans/stats?username='+encodeURIComponent(currentUser.username);
+    const r=await fetch(url);
+    updateMyStats(await r.json());
+  } catch{}
+}
+function updateMyStats(s) {
+  if(!s) return;
+  document.getElementById('stat-total').textContent=s.total??'0';
+  document.getElementById('stat-ok').textContent=s.totalOK??'0';
+  document.getElementById('stat-nok').textContent=s.totalNOK??'0';
+  document.getElementById('stat-rate').textContent=((s.errorRate??0).toFixed(1))+'%';
+}
+
+async function loadOpHistory() {
+  if(!currentUser) return;
+  try {
+    const r=await fetch('/api/scans/history?page=1&pageSize=10&username='+encodeURIComponent(currentUser.username));
+    renderOpTable('op-history', await r.json());
+  } catch{}
+}
+
+function renderOpTable(id, scans) {
+  const tbody=document.getElementById(id);
+  if(!scans||!scans.length){tbody.innerHTML='<tr class="empty-row"><td colspan="4">Aucun scan pour le moment</td></tr>';return;}
+  tbody.innerHTML=scans.map(s=>{
+    const time=new Date(s.scannedAt).toLocaleString('fr-FR');
+    const res=s.result||'';
+    return `<tr><td>${time}</td><td>${s.barcode1||''}</td><td>${s.barcode2||''}</td><td><span class="badge ${res.toLowerCase()}">${res}</span></td></tr>`;
+  }).join('');
+}
+
+async function loadHistory() {
+  if(!currentUser) return;
+  const search=document.getElementById('hist-search').value.trim();
+  const result=document.getElementById('hist-result').value;
+  let url=`/api/scans/history?page=${histPage}&pageSize=20&username=${encodeURIComponent(currentUser.username)}`;
+  if(search) url+=`&searchCode=${encodeURIComponent(search)}`;
+  if(result) url+=`&result=${result}`;
+  try {
+    const r=await fetch(url);
+    const data=await r.json();
+    renderOpTable('hist-body',data);
+    document.getElementById('hist-page-label').textContent='Page '+histPage;
+    document.getElementById('hist-prev').disabled=histPage<=1;
+    document.getElementById('hist-next').disabled=data.length<20;
+  } catch{}
+}
+
+async function loadAdmin() {
+  try {
+    const headers={'x-admin-pass':adminPass};
+    const [sR,cR,hourR]=await Promise.all([
+      fetch('/api/scans/stats'),
+      fetch('/api/admin/clients',{headers}),
+      fetch('/api/scans/hourly')
+    ]);
+    const stats=await sR.json();
+    const clients=await cR.json();
+    const hourly=await hourR.json();
+
+    const ok=stats.totalOK??0, nok=stats.totalNOK??0;
+    document.getElementById('adm-total').textContent=stats.total??0;
+    document.getElementById('adm-ok').textContent=ok;
+    document.getElementById('adm-nok').textContent=nok;
+    document.getElementById('adm-rate').textContent=((stats.errorRate??0).toFixed(1))+'%';
+    document.getElementById('adm-clients').textContent=clients.length;
+
+    // Operator cards
+    const grid=document.getElementById('clients-grid');
+    grid.innerHTML=clients.length ? clients.map(c=>`
+      <div class="client-card">
+        <div class="client-user">👷 ${c.username||'—'}</div>
+        <div class="client-meta">Dernier scan :<br>${new Date(c.lastActivity).toLocaleString('fr-FR')}</div>
+        <div class="client-count">${c.scanCount} scan${c.scanCount>1?'s':''}</div>
+      </div>`).join('') : '<p style="color:var(--muted);font-family:var(--mono);font-size:.82rem">Aucun opérateur</p>';
+
+    // Charts
+    const hours=Array.from({length:24},(_,i)=>i);
+    const okD=hours.map(h=>{const f=hourly.find(x=>x.hour===h);return f?f.ok:0;});
+    const nokD=hours.map(h=>{const f=hourly.find(x=>x.hour===h);return f?f.nok:0;});
+    if(chartH){chartH.destroy();chartH=null;}
+    chartH=new Chart(document.getElementById('chart-hourly'),{
+      type:'bar',
+      data:{labels:hours.map(h=>h+'h'),datasets:[
+        {label:'OK',data:okD,backgroundColor:'rgba(0,230,118,.5)',borderColor:'#00e676',borderWidth:1,borderRadius:3},
+        {label:'NOK',data:nokD,backgroundColor:'rgba(255,23,68,.45)',borderColor:'#ff1744',borderWidth:1,borderRadius:3}
+      ]},
+      options:{responsive:true,plugins:{legend:{labels:{color:'#6b6b8a',font:{size:10}}}},scales:{x:{ticks:{color:'#6b6b8a',font:{size:9}},grid:{color:'rgba(42,42,61,.5)'}},y:{ticks:{color:'#6b6b8a',stepSize:1},grid:{color:'rgba(42,42,61,.5)'},beginAtZero:true}}}
+    });
+    if(chartD){chartD.destroy();chartD=null;}
+    chartD=new Chart(document.getElementById('chart-donut'),{
+      type:'doughnut',
+      data:{labels:['OK','NOK'],datasets:[{data:[ok,nok],backgroundColor:['rgba(0,230,118,.6)','rgba(255,23,68,.6)'],borderColor:['#00e676','#ff1744'],borderWidth:2}]},
+      options:{responsive:true,cutout:'65%',plugins:{legend:{labels:{color:'#6b6b8a'}}}}
+    });
+
+    loadAdminHistory();
+  } catch(e){console.error(e);}
+}
+
+async function loadAdminHistory() {
+  const search=(document.getElementById('adm-search')||{}).value||'';
+  const filter=(document.getElementById('adm-filter')||{}).value||'';
+  let url=`/api/scans/history?page=${admPage}&pageSize=25`;
+  if(search.trim()) url+=`&searchCode=${encodeURIComponent(search.trim())}`;
+  if(filter) url+=`&result=${filter}`;
+  try {
+    const r=await fetch(url);
+    const data=await r.json();
+    const tbody=document.getElementById('adm-history');
+    if(!data||!data.length){tbody.innerHTML='<tr class="empty-row"><td colspan="5">Aucun scan trouvé</td></tr>';return;}
+    tbody.innerHTML=data.map(s=>{
+      const dt=new Date(s.scannedAt).toLocaleString('fr-FR');
+      const res=s.result||'';
+      return `<tr><td>${dt}</td><td>${s.barcode1||''}</td><td>${s.barcode2||''}</td><td><span class="badge ${res.toLowerCase()}">${res}</span></td><td>👷 ${s.username||'—'}</td></tr>`;
+    }).join('');
+    document.getElementById('adm-page-label').textContent='Page '+admPage;
+    document.getElementById('adm-prev').disabled=admPage<=1;
+    document.getElementById('adm-next').disabled=data.length<25;
+  } catch{}
+}
+
+function exportMyScans(){window.open('/api/scans/export?username='+encodeURIComponent(currentUser.username),'_blank');}
+function exportAll(){window.open('/api/scans/export','_blank');}
+
+async function clearAll() {
+  if(!confirm('Supprimer TOUS les scans ?')) return;
+  await fetch('/api/scans/all',{method:'DELETE',headers:{'x-admin-pass':adminPass}});
+  loadAdmin();
+}
+</script>
+</body>
+</html>
